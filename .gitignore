@@ -1,0 +1,11 @@
+.state/
+__pycache__/
+*.pyc
+.venv/
+jarvis-voice.toml
+jarvis/build/
+jarvis/probe/build/
+recordings/
+.venv-tts/
+models/
+.DS_Store

@@ -1,0 +1,17 @@
+[project]
+name = "jarvis-voice"
+version = "0.1.0"
+license = "MIT"
+description = "A JARVIS-style local voice and listening minder for Skydive on macOS."
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+jarvis-voice = "jarvis_voice.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
