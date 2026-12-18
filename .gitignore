@@ -9,3 +9,4 @@ recordings/
 .venv-tts/
 models/
 .DS_Store
+.venv-hebrew/

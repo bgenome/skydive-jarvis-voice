@@ -26,16 +26,16 @@ struct Settings {
     var listeningLayer = 106          // Skydive's on-screen layer while listening (observed)
     var overlayLayers = 103...104     // candidate layers for the small overlay (observed)
     var remindAfter: TimeInterval = 300
-    var autoStop = true               // approved 2026-12-15 after Test 5; toggle in the menu
+    var autoStop = false
     var stopAfter: TimeInterval = 600
     var countdown: TimeInterval = 30
     var snooze: TimeInterval = 900
     var poll: TimeInterval = 1
     var speak = true
-    var speakCommand = ""             // set by the launcher: path to bin/jarvis-voice
+    var speakCommand = ""             // set by the launcher: path to bin/jarvis-hebrew
     var usePanel = true               // --no-panel: ignore Skydive's panel (tests the fallback path)
-    var enabled = true                // menu: Pause / Resume monitoring
-    var greet = true                  // menu: Greet When Skydive Starts
+    var enabled = false                // menu: Pause / Resume monitoring
+    var greet = false                  // menu: Greet When Skydive Starts
 
     /// Saved menu choices (UserDefaults for local.skydive-jarvis-voice.jarvis).
     static let savedKeys = ["remindAfter", "autoStop", "stopAfter", "speak", "enabled", "greet"]
@@ -47,7 +47,7 @@ struct Settings {
         if d.object(forKey: "speak") != nil { speak = d.bool(forKey: "speak") }
         if d.object(forKey: "enabled") != nil { enabled = d.bool(forKey: "enabled") }
         if d.object(forKey: "greet") != nil { greet = d.bool(forKey: "greet") }
-        // Default voice command: bin/jarvis-voice in the project, recorded by build.sh.
+        // Default voice command: bin/jarvis-hebrew in the project, recorded by build.sh.
         if speakCommand.isEmpty, let path = Bundle.main.object(forInfoDictionaryKey: "JarvisVoiceCommand") as? String {
             speakCommand = path
         }
@@ -449,7 +449,6 @@ final class Jarvis: NSObject, NSMenuDelegate {
 
     func start() {
         setUpStatusItem()
-        prepareGreetings()
         voice.onChange = { [weak self] speaking, waiting in
             guard let self else { return }
             self.badge.update(speaking: speaking, waiting: waiting, position: self.speakBar.position)
@@ -476,11 +475,17 @@ final class Jarvis: NSObject, NSMenuDelegate {
     var lastPanel = PanelState.unavailable
 
     func tick() {
-        let o = Detector.observe(s)
+        if !s.enabled {
+            statusItem?.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Jarvis Hebrew")
+            statusItem?.button?.toolTip = "Jarvis Hebrew · Control-Option-J"
+            lastSkydiveActivity = nil
+            resetEpisode("monitoring paused")
+            return
+        }
+        let o = s.enabled ? Detector.observe(s) : Observation()
         lastObservation = o
         updateStatusIcon(o)
         let now = Date()
-        guard s.enabled else { lastSkydiveActivity = nil; resetEpisode("monitoring paused"); return }
         let state = "skydive=\(o.skydive != nil) panel=\(o.panel.rawValue) capture=\(o.captureActive)"
         if state != lastState { Log.write("state \(state)"); lastState = state }
 
@@ -563,7 +568,7 @@ final class Jarvis: NSObject, NSMenuDelegate {
 
         if s.speak && !spokeThisEpisode {
             spokeThisEpisode = true
-            speak("Skydive is still listening, sir.")
+            speak("סקיידייב עדיין מקשיב.")
         }
     }
 
@@ -575,50 +580,8 @@ final class Jarvis: NSObject, NSMenuDelegate {
         if o.panel == .notListening { greetedThisStart = false; return }
         guard s.greet, o.panel == .connecting, !greetedThisStart else { return }
         greetedThisStart = true
-        let (key, line) = greetingNow()
-        let cached = greetingFile(key)
-        if FileManager.default.fileExists(atPath: cached.path) {
-            Log.write("greeting (saved audio)")
-            voice.play(cached)          // instant: finishes before Skydive's mic opens
-        } else {
-            Log.write("greeting (live)")
-            voice.say(line)
-            prepareGreetings()
-        }
-    }
-
-    func greetingNow() -> (String, String) {
         let hour = Calendar.current.component(.hour, from: Date())
-        let part = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"
-        return (part, "Good \(part), sir.")
-    }
-
-    /// Saved greeting audio, per voice and time of day, in ~/Library/Caches/Jarvis.
-    func greetingFile(_ part: String) -> URL {
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Jarvis", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("greeting-\(currentVoice())-\(part).wav")
-    }
-
-    /// Renders any missing greetings in the background (local neural voice).
-    func prepareGreetings() {
-        guard FileManager.default.isExecutableFile(atPath: s.speakCommand) else { return }
-        let missing = ["morning", "afternoon", "evening"].filter { !FileManager.default.fileExists(atPath: greetingFile($0).path) }
-        guard !missing.isEmpty else { return }
-        let command = s.speakCommand
-        let jobs = missing.map { ($0, greetingFile($0)) }
-        DispatchQueue.global(qos: .utility).async {
-            for (part, url) in jobs {
-                let p = Process()
-                p.executableURL = URL(fileURLWithPath: command)
-                p.arguments = ["render", "--out", url.path, "Good \(part), sir."]
-                p.standardOutput = FileHandle.nullDevice
-                p.standardError = FileHandle.nullDevice
-                try? p.run(); p.waitUntilExit()
-            }
-            Log.write("greetings saved (\(jobs.count))")
-        }
+        voice.say(hour < 12 ? "בוקר טוב" : hour < 18 ? "צהריים טובים" : "ערב טוב")
     }
 
     func keepListening() {
@@ -651,8 +614,7 @@ final class Jarvis: NSObject, NSMenuDelegate {
 
 // MARK: - Jarvis voice output and speak bar
 
-/// Speaks through the project's voice engine (bin/jarvis-voice: local neural voice, warm
-/// and streaming), one utterance at a time. Local only: never passes --cloud.
+/// Queue replies through the local bilingual engine, one utterance at a time.
 final class VoiceOut {
     /// One spoken item: text through the engine, or a saved audio file.
     enum Item { case text(String, Int), file(URL) }
@@ -704,17 +666,18 @@ final class VoiceOut {
         guard current == nil, !queue.isEmpty else { notify(); return }
         let item = queue.removeFirst()
         let p = Process()
+        let input = Pipe()
+        var payload = Data()
         switch item {
         case .text(let t, let maxChars):
-            if FileManager.default.isExecutableFile(atPath: command) {
-                p.executableURL = URL(fileURLWithPath: command)
-                p.arguments = ["say"] + (maxChars > 0 ? ["--max-chars", String(maxChars)] : []) + ["--", t]
-            } else {
-                // Project drive not mounted: built-in British voice, directly.
-                p.executableURL = URL(fileURLWithPath: "/usr/bin/say")
-                p.arguments = ["-v", "Daniel", "-r", "180", t]
+            guard FileManager.default.isExecutableFile(atPath: command) else {
+                Log.write("Hebrew engine missing")
+                next()
+                return
             }
-            Log.write("speaking (\(t.count) chars)")
+            p.executableURL = URL(fileURLWithPath: command)
+            p.standardInput = input
+            payload = Data(t.prefix(maxChars > 0 ? maxChars : 2000).utf8)
         case .file(let url):
             p.executableURL = URL(fileURLWithPath: "/usr/bin/afplay")
             p.arguments = [url.path]
@@ -724,12 +687,21 @@ final class VoiceOut {
         p.terminationHandler = { [weak self] proc in
             DispatchQueue.main.async {
                 guard let self, self.current === proc else { return }
+                if proc.terminationStatus != 0 { Log.write("speech failed: \(proc.terminationStatus)") }
                 self.current = nil
                 self.next()
             }
         }
         do { try p.run(); current = p }
         catch { Log.write("speak failed: \(error.localizedDescription)"); current = nil; next(); return }
+        if !payload.isEmpty {
+            let data = payload
+            DispatchQueue.global().async {
+                let out = input.fileHandleForWriting
+                try? out.write(contentsOf: data)
+                try? out.close()
+            }
+        }
         notify()
     }
 
@@ -1013,7 +985,7 @@ extension Jarvis {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let o = Detector.observe(s)
+        let o = s.enabled ? Detector.observe(s) : Observation()
         func info(_ title: String) {
             let i = NSMenuItem(title: title, action: nil, keyEquivalent: ""); i.isEnabled = false; menu.addItem(i)
         }
@@ -1078,22 +1050,8 @@ extension Jarvis {
         menu.addItem(action("Speak Reminder", #selector(toggleSpeak), on: s.speak))
         menu.addItem(action("Greet When Skydive Starts", #selector(toggleGreet), on: s.greet))
 
-        // Jarvis Voice: shared with Jarvis Speaker through the voice engine.
-        let voices = NSMenu()
-        let engineReady = FileManager.default.isExecutableFile(atPath: s.speakCommand)
-        let current = currentVoice()
-        for (id, title) in [("bm_george", "George (default)"), ("bm_daniel", "Daniel")] {
-            let i = action(title, #selector(setVoice(_:)), on: current == id, enabled: engineReady)
-            i.representedObject = id
-            voices.addItem(i)
-        }
-        voices.addItem(.separator())
-        voices.addItem(action("Play Sample", #selector(playSample), enabled: engineReady))
-        let voiceItem = NSMenuItem(title: "Jarvis Voice", action: nil, keyEquivalent: "")
-        voiceItem.submenu = voices
-        menu.addItem(voiceItem)
+        menu.addItem(action("Play Hebrew + English Sample", #selector(playSample)))
         menu.addItem(.separator())
-
         let login = SMAppService.mainApp.status
         menu.addItem(action("Open at Login", #selector(toggleLogin), on: login == .enabled))
         if login == .requiresApproval { info("Approve in System Settings → Login Items") }
@@ -1131,30 +1089,8 @@ extension Jarvis {
     @objc func stopSpeaking() { voice.stop() }
     @objc func replayLast() { if let t = voice.lastText { voice.say(t, maxChars: 2000) } }
 
-    /// The voice picked for the engine (project .state/neural-voice), default George.
-    func currentVoice() -> String {
-        let project = URL(fileURLWithPath: s.speakCommand).deletingLastPathComponent().deletingLastPathComponent()
-        let file = project.appendingPathComponent(".state/neural-voice")
-        let picked = (try? String(contentsOf: file, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return picked.isEmpty ? "bm_george" : picked
-    }
-    func runEngine(_ args: [String], wait: Bool) {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: s.speakCommand)
-        p.arguments = args
-        p.standardOutput = FileHandle.nullDevice
-        p.standardError = FileHandle.nullDevice
-        do { try p.run(); if wait { p.waitUntilExit() } } catch { Log.write("voice engine failed: \(error.localizedDescription)") }
-    }
-    @objc func setVoice(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String else { return }
-        runEngine(["voice", id == "bm_george" ? "default" : id], wait: true)
-        Log.write("jarvis voice=\(id)")
-        prepareGreetings()
-    }
     @objc func playSample() {
-        let name = currentVoice() == "bm_daniel" ? "Daniel" : "George"
-        voice.say("Good evening, sir. This is \(name), at your service.")
+        voice.say("שלום, בדקתי את ה־API והכול עובד עם GitHub Actions.")
     }
     @objc func stopFromMenu() { stopNow(auto: false) }
     @objc func openAccessibility() {

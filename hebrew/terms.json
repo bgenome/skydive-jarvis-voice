@@ -1,0 +1,11 @@
+{
+  "api": "A P I", "apis": "A P I's", "mcp": "M C P", "tts": "T T S",
+  "ci/cd": "C I C D", "github": "Git Hub", "k8s": "Kubernetes",
+  "aws": "A W S", "eks": "E K S", "json": "Jay son", "yaml": "Yam el",
+  "sql": "S Q L", "postgresql": "Postgres Q L", "redis": "Redis",
+  "grpc": "G R P C", "http": "H T T P", "https": "H T T P S",
+  "chatgpt": "Chat G P T", "macos": "Mac O S", "ios": "i O S",
+  "c++": "C plus plus", "c#": "C sharp", "node.js": "Node J S",
+  "docker": "Docker", "linux": "Linux", "nasa": "NASA", "ram": "ram",
+  "obd2": "O B D two", "usb-c": "U S B C", "m4": "M four"
+}

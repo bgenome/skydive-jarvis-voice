@@ -7,7 +7,7 @@
 # Signed with your Apple Development identity when available (stable across rebuilds).
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
-VOICE="$(cd "$HERE/.." && pwd)/bin/jarvis-voice"
+VOICE="$(cd "$HERE/.." && pwd)/bin/jarvis-hebrew"
 APP="$HERE/build/Jarvis.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
@@ -17,7 +17,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleIdentifier</key><string>local.skydive-jarvis-voice.jarvis</string>
+  <key>CFBundleIdentifier</key><string>local.skydive-jarvis-voice.hebrew</string>
   <key>CFBundleName</key><string>Jarvis</string>
   <key>CFBundleExecutable</key><string>Jarvis</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -40,10 +40,9 @@ fi
 echo "$APP"
 
 if [ "${1:-}" = "--install" ]; then
-  DEST="$HOME/Applications/Jarvis.app"
-  pkill -x Jarvis 2>/dev/null && sleep 1 || true
+  DEST="$HOME/Applications/Jarvis Hebrew.app"
   mkdir -p "$HOME/Applications"
-  rm -rf "$DEST"
+  if [ -e "$DEST" ]; then echo "Move the old Jarvis Hebrew.app aside first"; exit 1; fi
   cp -R "$APP" "$DEST"
   echo "installed: $DEST"
 fi
