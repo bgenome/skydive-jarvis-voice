@@ -1,0 +1,28 @@
+name: Verify Jarvis on macOS
+on:
+  push:
+    branches: [verify-hebrew-macos]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          test "$(uname -m)" = arm64
+          jarvis/build.sh
+          codesign --verify --strict jarvis/build/Jarvis.app
+          plutil -lint jarvis/build/Jarvis.app/Contents/Info.plist
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: |
+          python -m pip install --only-binary=:all: --require-hashes -r hebrew/requirements.txt
+          python -m unittest discover -s hebrew
+          PYTHONPATH=src python -m unittest discover -s tests
+          echo 'בדקתי את ה־API עם GitHub Actions' | python hebrew/speak.py --preview
