@@ -1,3 +1,11 @@
+# Blue v2 neural speech upgrade
+
+With the existing Hebrew Jarvis app installed, run **bash voice.command male** or **bash voice.command female** in this checkout. The first run downloads about 280 MiB of model assets plus an isolated Python environment. The installer verifies model hashes and plays a sample before changing the active speaker. The next Jarvis reply uses the new voice. **bash voice.command apple** restores Apple speech. No rebuild needed. For a new installation follow the original setup below first.
+
+Blue synthesizes a single voice across languages. Nakdimon supplies the pointed text for segmentation and prefix handling. Renikud predicts the spoken Hebrew directly from unpointed letters. Explicit vowel overrides are not guaranteed. English uses eSpeak as a phoneme converter only. Generation runs locally on CPU and loads the models per reply, so there can be a delay before playback.
+
+The MIT-licensed [Blue inference code](https://github.com/binhetal/bluetts/tree/256a668a2ea88dcf2ea0822570645adccc1c5712/src/blue_onnx) and vocabulary are included with their license. [Blue v2 weights and preset styles](https://huggingface.co/notmax123/blue-onnx-v2) are downloaded separately. [Renikud G2P](https://huggingface.co/renikud/renikud) by the Renikud authors and renikud-onnx by Yakov are used unmodified under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 # Jarvis Hebrew for Skydive
 
 This branch replaces the Swift menu app's Kokoro backend with Nakdimon 2 and two installed Apple voices. [Upstream notes](UPSTREAM.md) refer to the original English build.

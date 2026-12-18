@@ -1,0 +1,6 @@
+renikud-onnx==0.1.1
+phonemizer-fork==3.3.2
+espeakng-loader==0.2.4
+numpy==2.5.5
+onnxruntime==1.32.0
+nakdimon==2.0.0
